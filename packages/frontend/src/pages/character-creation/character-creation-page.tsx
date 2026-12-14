@@ -8,6 +8,7 @@ import { useCharacterCreation } from '../../contexts/character-creation-provider
 
 const phaseFallback = 1;
 const stepFallback = 1;
+const ADVANCEMENT_EDIT_STAGE: CreationStage = [6, 1];
 
 export default function CharacterCreation() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -22,6 +23,7 @@ export default function CharacterCreation() {
 
   const [stage, setStage] = useState<CreationStage | null>(null);
   const [cannotAdvance, setCannotAdvance] = useState(true);
+  const advancementLocked = Boolean(draft?.characterRecord.advancementStarted);
 
   function isValidCreationStage(candidate: CreationStage | null): boolean {
     if (
@@ -66,9 +68,23 @@ export default function CharacterCreation() {
       return;
     }
 
-    const characterStage = readCreationStage();
+    const characterStage = advancementLocked
+      ? ADVANCEMENT_EDIT_STAGE
+      : readCreationStage();
     setStage(characterStage);
-  }, [config, draft, stage, searchParams]);
+  }, [advancementLocked, config, draft, stage, searchParams]);
+
+  useEffect(() => {
+    if (!advancementLocked || !stage) {
+      return;
+    }
+    if (
+      stage[0] !== ADVANCEMENT_EDIT_STAGE[0] ||
+      stage[1] !== ADVANCEMENT_EDIT_STAGE[1]
+    ) {
+      setStage(ADVANCEMENT_EDIT_STAGE);
+    }
+  }, [advancementLocked, stage]);
 
   const updateButtons = useCallback(() => {
     if (!draft || !stage || !config) {
@@ -87,7 +103,7 @@ export default function CharacterCreation() {
   const phaseCount = config?.phases.length ?? 0;
 
   function advance() {
-    if (!stage || !config || !draft) {
+    if (advancementLocked || !stage || !config || !draft) {
       return;
     }
     const phase = config.phases[stage[0] - 1];
@@ -113,7 +129,7 @@ export default function CharacterCreation() {
   }
 
   function goBack() {
-    if (!draft || !stage || !config) {
+    if (advancementLocked || !draft || !stage || !config) {
       return;
     }
     const newStage = [...stage] as CreationStage;
@@ -188,11 +204,11 @@ export default function CharacterCreation() {
           title={phase.title}
           phase={stage[0]}
           phaseCount={phaseCount}
-          steps={phase.steps}
+          steps={advancementLocked ? phase.steps.slice(0, 1) : phase.steps}
           advance={advance}
-          disableAdvance={cannotAdvance}
+          disableAdvance={advancementLocked || cannotAdvance}
           goBack={goBack}
-          disableGoBack={disableGoBack()}
+          disableGoBack={advancementLocked || disableGoBack()}
         />
       )}
     </section>

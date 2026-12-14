@@ -4,6 +4,8 @@ This repository is a Yarn-workspaces monorepo with independently deployable Reac
 
 - `packages/frontend` — React, Vite, and a CloudFront/S3 site with a Route 53 custom domain.
 - `packages/backend` — API Gateway, a TypeScript Lambda, and a DynamoDB single-table design.
+- `packages/data-management` — Game-data JSON, archetype assets, and the assets CloudFront stack.
+- `packages/audit` — Account-wide CloudTrail audit trail for CloudFormation and other AWS API activity.
 
 ## Requirements
 
@@ -125,6 +127,23 @@ yarn workspace @apocalize/frontend dev
 
 The React app expects the backend API URL and Cognito outputs in
 `packages/frontend/.env`.
+
+## Infrastructure audit trail
+
+An account-wide CloudTrail trail records management events for all CloudFormation
+stacks and the AWS APIs that change them (including S3 bucket create/delete,
+IAM, Lambda, CloudFront, and Route 53). It is multi-region, validates log-file
+integrity, writes to a dedicated S3 bucket, and mirrors events to CloudWatch Logs.
+
+This stack is not environment-prefixed. Deploy it once per AWS account:
+
+```sh
+yarn synth:audit
+yarn deploy:audit
+```
+
+It reads `AWS_ACCOUNT_ID` and `AWS_REGION` from `packages/backend/.env`. Outputs
+include `TrailArn`, `TrailBucketName`, and `TrailLogGroupName`.
 
 ## Archetype image assets
 

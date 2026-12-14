@@ -842,5 +842,13 @@
     "cp": 7,
     "dc": "H",
     "skill": "Firearms"
+  }, {
+    "slug": "compound-bow-h",
+    "name": "Compound Bow",
+    "description": "Str Req 50, DC Mod Max +2",
+    "category": "weapon",
+    "cp": 7,
+    "dc": "H",
+    "skill": "Agility"
   }
 ]

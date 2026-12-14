@@ -1,21 +1,24 @@
-import { Alert, Button, Flex, Popconfirm, Spin, Typography } from 'antd';
+import { Alert, Button, Flex, Modal, Spin, Typography } from 'antd';
 import { ArrowIcon } from '../../components/atom/arrow-icon-button/arrow-icon-button';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { BaseStats, BaseStatsMobile } from '../../components/organisms/base-stats/base-stats';
 import { Actions, ActionsMobile } from '../../components/organisms/actions/actions';
 import { OtherData } from '../../components/organisms/other-data/other-data';
+import CharacterAdvancement from '../../components/organisms/character-advancement/character-advancement';
 import { SpecialStats, SpecialStatsMobile } from '../../components/organisms/special-stats/special-stats';
 import {
   getCharacter,
   saveCharacter,
+  type CharacterGearItem,
   type CharacterRecord,
   type ResolveDamage
 } from '../../api/characters';
 import { useAuth } from '../../contexts/auth-context';
 import { useCoreGameData } from '../../contexts/core-game-data-context';
 import Character, {
-  PSYCHIC_POWER_LUCKY_MUTATION
+  PSYCHIC_POWER_LUCKY_MUTATION,
+  UNCANNY_ABILITIES_LUCKY_MUTATION
 } from '../../entities/character';
 import {
   buildCreationConfig,
@@ -49,6 +52,21 @@ function PrintIcon() {
         strokeLinecap="round"
         strokeLinejoin="round"
         d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z"
+      />
+    </svg>
+  );
+}
+
+function AdvancementIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M12 19V5M6 11l6-6 6 6"
       />
     </svg>
   );
@@ -92,6 +110,8 @@ export default function CharacterPage() {
   const [character, setCharacter] = useState<Character | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [advancementOpen, setAdvancementOpen] = useState(false);
+  const [advancementWarningOpen, setAdvancementWarningOpen] = useState(false);
 
   useEffect(() => {
     if (!characterId || !userId || !coreGameData || coreGameData.loading) {
@@ -195,6 +215,7 @@ export default function CharacterPage() {
         coreGameData.apocalypses,
         coreGameData.ages,
         character.luckyMutation === PSYCHIC_POWER_LUCKY_MUTATION,
+        character.luckyMutation === UNCANNY_ABILITIES_LUCKY_MUTATION,
         character.characterRecord.startingGearMethod !== 'free-choice'
       )
     );
@@ -231,16 +252,33 @@ export default function CharacterPage() {
   const record = character.characterRecord;
   const loadedCharacter = character;
 
+  function openAdvancement() {
+    if (record.advancementStarted) {
+      setAdvancementOpen(true);
+    } else {
+      setAdvancementWarningOpen(true);
+    }
+  }
+
+  function persistRecord(nextRecord: CharacterRecord) {
+    if (!userId || !coreGameData?.startingGear) {
+      return;
+    }
+    setCharacter(new Character(coreGameData, nextRecord));
+    void saveCharacter(userId, nextRecord);
+  }
+
   function persistCurrents(patch: {
     currentArmor?: number;
     currentHp?: number;
     resolveDamage?: ResolveDamage;
-    playing?: boolean;
+    gear?: CharacterGearItem[];
+    customGear?: string[][];
+    bugOut?: boolean;
     infectionStage?: number | null;
     hunger?: number | null;
     cp?: number | null;
     cx?: number | null;
-    unusedXp?: number | null;
     totalXp?: number | null;
   }) {
     if (!userId || !coreGameData?.startingGear) {
@@ -252,7 +290,6 @@ export default function CharacterPage() {
       'hunger',
       'cp',
       'cx',
-      'unusedXp',
       'totalXp'
     ] as const;
     if (patch.currentArmor !== undefined) {
@@ -264,8 +301,14 @@ export default function CharacterPage() {
     if (patch.resolveDamage !== undefined) {
       nextRecord.resolveDamage = patch.resolveDamage;
     }
-    if (patch.playing !== undefined) {
-      nextRecord.playing = patch.playing;
+    if (patch.gear !== undefined) {
+      nextRecord.gear = patch.gear;
+    }
+    if (patch.customGear !== undefined) {
+      nextRecord.customGear = patch.customGear;
+    }
+    if (patch.bugOut !== undefined) {
+      nextRecord.bugOut = patch.bugOut;
     }
     for (const field of optionalCounts) {
       const value = patch[field];
@@ -275,8 +318,7 @@ export default function CharacterPage() {
         nextRecord[field] = value;
       }
     }
-    setCharacter(new Character(coreGameData, nextRecord));
-    void saveCharacter(userId, nextRecord);
+    persistRecord(nextRecord);
   }
 
   const printButton = (
@@ -303,27 +345,21 @@ export default function CharacterPage() {
         </Button>
         <Flex gap={8}>
           {printButton}
-          {!record.playing && (
-            <Popconfirm
-              title="You will no longer be able to edit this character."
-              okText="Play"
-              cancelText="Cancel"
-              onConfirm={() => persistCurrents({ playing: true })}
-            >
-              <Button type="primary">Play Character</Button>
-            </Popconfirm>
-          )}
-          {!record.playing && (
-            <Button
-              aria-label="Edit Character"
-              icon={<EditIcon />}
-              onClick={() =>
-                navigate(
-                  `/character-creation/${encodeURIComponent(record.id)}`
-                )
-              }
-            />
-          )}
+          <Button
+            aria-label="Edit Character"
+            icon={<EditIcon />}
+            onClick={() =>
+              navigate(
+                `/character-creation/${encodeURIComponent(record.id)}`
+              )
+            }
+          />
+          <Button
+            aria-label="Advance Character"
+            title="Advance Character"
+            icon={<AdvancementIcon />}
+            onClick={openAdvancement}
+          />
         </Flex>
       </Flex>
 
@@ -387,6 +423,19 @@ export default function CharacterPage() {
 
       <OtherData
         character={character}
+        onInventoryChange={persistRecord}
+        onAddGear={(gearItems, breakApartBugOutKits) =>
+          persistCurrents({
+            gear: [...(record.gear ?? []), ...gearItems],
+            ...(breakApartBugOutKits ? { bugOut: false } : {})
+          })
+        }
+        onAddCustomGear={(rows, breakApartBugOutKits) =>
+          persistCurrents({
+            customGear: [...(record.customGear ?? []), ...rows],
+            ...(breakApartBugOutKits ? { bugOut: false } : {})
+          })
+        }
         onResolveDamageChange={(resolveDamage) => persistCurrents({ resolveDamage })}
         onInfectionChange={(infectionStage) => persistCurrents({ infectionStage })}
         onHungerChange={(hunger) => persistCurrents({ hunger })}
@@ -406,27 +455,21 @@ export default function CharacterPage() {
         </Button>
         <Flex gap={8}>
           {printButton}
-          {!record.playing && (
-            <Popconfirm
-              title="You will no longer be able to edit this character."
-              okText="Play"
-              cancelText="Cancel"
-              onConfirm={() => persistCurrents({ playing: true })}
-            >
-              <Button type="primary">Play Character</Button>
-            </Popconfirm>
-          )}
-          {!record.playing && (
-            <Button
-              aria-label="Edit Character"
-              icon={<EditIcon />}
-              onClick={() =>
-                navigate(
-                  `/character-creation/${encodeURIComponent(record.id)}`
-                )
-              }
-            />
-          )}
+          <Button
+            aria-label="Edit Character"
+            icon={<EditIcon />}
+            onClick={() =>
+              navigate(
+                `/character-creation/${encodeURIComponent(record.id)}`
+              )
+            }
+          />
+          <Button
+            aria-label="Advance Character"
+            title="Advance Character"
+            icon={<AdvancementIcon />}
+            onClick={openAdvancement}
+          />
         </Flex>
       </Flex>
 
@@ -460,12 +503,50 @@ export default function CharacterPage() {
 
       <OtherData
         character={character}
+        onInventoryChange={persistRecord}
+        onAddGear={(gearItems, breakApartBugOutKits) =>
+          persistCurrents({
+            gear: [...(record.gear ?? []), ...gearItems],
+            ...(breakApartBugOutKits ? { bugOut: false } : {})
+          })
+        }
+        onAddCustomGear={(rows, breakApartBugOutKits) =>
+          persistCurrents({
+            customGear: [...(record.customGear ?? []), ...rows],
+            ...(breakApartBugOutKits ? { bugOut: false } : {})
+          })
+        }
         onResolveDamageChange={(resolveDamage) => persistCurrents({ resolveDamage })}
         onInfectionChange={(infectionStage) => persistCurrents({ infectionStage })}
         onHungerChange={(hunger) => persistCurrents({ hunger })}
         onCountChange={(field, value) => persistCurrents({ [field]: value })}
       />
     </section>
+    <Modal
+      title="Advance this character?"
+      open={advancementWarningOpen}
+      okText="Continue"
+      cancelText="Cancel"
+      onCancel={() => setAdvancementWarningOpen(false)}
+      onOk={() => {
+        setAdvancementWarningOpen(false);
+        setAdvancementOpen(true);
+      }}
+    >
+      <Typography.Paragraph>
+        After the first advancement purchase, character creation choices such
+        as archetypes, skills, abilities, age, and starting gear can no longer
+        be changed. Only Phase 6, Step 1—the personal description—will remain
+        editable.
+      </Typography.Paragraph>
+    </Modal>
+    <CharacterAdvancement
+      open={advancementOpen}
+      character={character}
+      gameData={coreGameData!}
+      onClose={() => setAdvancementOpen(false)}
+      onAdvance={persistRecord}
+    />
     </>
   );
 }

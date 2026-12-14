@@ -19,6 +19,32 @@
   min-width: 0;
 }
 
+.other-data__inventory-heading {
+  margin-bottom: 0.5em;
+}
+
+.other-data__inventory-heading .ant-typography {
+  margin: 0;
+}
+
+.other-data__gear-select {
+  width: 100%;
+}
+
+.other-data__inventory-item {
+  justify-content: space-between;
+}
+
+.other-data__inventory-controls {
+  flex: none;
+}
+
+.other-data__inventory-controls .ant-btn {
+  min-width: 22px;
+  width: 22px;
+  height: 22px;
+}
+
 .other-data__inventory .data-table {
   table-layout: fixed;
   font-size: 0.75rem;
@@ -324,6 +350,12 @@
   .other-data__characteristic {
     overflow: visible;
     white-space: normal;
+  }
+
+  .other-data__inventory-heading .ant-btn,
+  .other-data__inventory-controls,
+  .other-data__inventory .data-table__sort-indicator {
+    display: none;
   }
 
   .other-data__inventory .data-table td:nth-child(2),

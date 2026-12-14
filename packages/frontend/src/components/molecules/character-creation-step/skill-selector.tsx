@@ -6,7 +6,9 @@ import {
   MAX_COMBAT_SKILL_SELECTIONS,
   MAX_LUCKY_MUTATION_SELECTIONS,
   MAX_NEGATIVE_TRAIT_SELECTIONS,
+  MIN_NEGATIVE_TRAIT_SELECTIONS,
   MAX_PSYCHIC_POWER_SELECTIONS,
+  MAX_UNCANNY_ABILITY_SKILL_SELECTIONS,
   MAX_PRIMARY_ARCHETYPE_SKILL_SELECTIONS,
   MAX_APOCALYPSE_SPECIAL_ABILITY_SELECTIONS,
   MAX_PRIMARY_ARCHETYPE_SPECIAL_ABILITY_SELECTIONS,
@@ -31,6 +33,7 @@ interface SkillSelectorProps {
     | 'apocalypseSpecialAbility'
     | 'luckyMutation'
     | 'psychicPower'
+    | 'uncannyAbilitySkill'
     | 'negativeTrait';
   instructions?: string;
 }
@@ -89,7 +92,7 @@ function SkillPillGroup({
                 unavailable
                   ? undefined
                   : () =>
-                      onToggle(option.name, source, repeatable ? 'add' : 'toggle')
+                    onToggle(option.name, source, repeatable ? 'add' : 'toggle')
               }
             />
             {repeatable && selected && (
@@ -370,9 +373,8 @@ export function SkillSelector({ source, instructions }: SkillSelectorProps) {
     );
   }
 
-  if (source === 'negativeTrait') {
-    const selectedTrait = character?.negativeTrait;
-    const selectedSkills = selectedTrait ? [selectedTrait] : [];
+  if (source === 'uncannyAbilitySkill') {
+    const selectedSkills = character?.uncannyAbilitySkills ?? [];
 
     return (
       <div>
@@ -382,24 +384,80 @@ export function SkillSelector({ source, instructions }: SkillSelectorProps) {
           </Typography.Paragraph>
         )}
         <Typography.Paragraph className="character-creation-points-remaining">
-          Negative traits selected: {selectedSkills.length}/
-          {MAX_NEGATIVE_TRAIT_SELECTIONS}
+          Uncanny Ability skills selected: {selectedSkills.length}/
+          {MAX_UNCANNY_ABILITY_SKILL_SELECTIONS}
+        </Typography.Paragraph>
+        <SkillPillGroup
+          options={toSkillOptions(allSkills)}
+          selectedSkills={selectedSkills}
+          canSelectSkill={(skillName) =>
+            selectedSkills.includes(skillName) ||
+            (Boolean(character?.canSelectMoreUncannyAbilitySkills) &&
+              (character?.getSkillProficiencyLevel(skillName) ?? 0) <
+                MAX_SKILL_PROFICIENCY_LEVEL)
+          }
+          source="uncannyAbilitySkill"
+          onToggle={updateSkills}
+          repeatable
+        />
+      </div>
+    );
+  }
+
+  if (source === 'negativeTrait') {
+    const selectedTraits = character?.negativeTraits ?? [];
+    const compensatingSkills = character?.negativeTraitSkills ?? [];
+
+    return (
+      <div>
+        {instructions && (
+          <Typography.Paragraph style={{ marginBottom: '2rem' }}>
+            {instructions}
+          </Typography.Paragraph>
+        )}
+        <Typography.Paragraph className="character-creation-points-remaining">
+          Negative traits selected: {selectedTraits.length}/
+          {MAX_NEGATIVE_TRAIT_SELECTIONS} (minimum {MIN_NEGATIVE_TRAIT_SELECTIONS})
         </Typography.Paragraph>
         <SkillPillGroup
           options={negativeTraits.map((trait) => ({
             name: trait.name,
             description: trait.description
           }))}
-          selectedSkills={selectedSkills}
+          selectedSkills={selectedTraits}
           canSelectSkill={(traitName) =>
             Boolean(character?.isNegativeTraitEligible(traitName)) &&
-            (selectedSkills.includes(traitName) ||
+            (selectedTraits.includes(traitName) ||
               Boolean(character?.canSelectMoreNegativeTraits))
           }
           source="negativeTrait"
           onToggle={updateSkills}
           showProficiency={false}
         />
+        {selectedTraits.length > 0 && (
+          <>
+            <Typography.Paragraph
+              className="character-creation-points-remaining"
+              style={{ marginTop: '2rem' }}
+            >
+              Compensating skill proficiencies: {compensatingSkills.length}/
+              {selectedTraits.length}
+            </Typography.Paragraph>
+            <SkillPillGroup
+              options={toSkillOptions(allSkills)}
+              selectedSkills={compensatingSkills}
+              canSelectSkill={(skillName) =>
+                compensatingSkills.includes(skillName) ||
+                (Boolean(character?.canSelectMoreNegativeTraitSkills) &&
+                  (character?.getSkillProficiencyLevel(skillName) ?? 0) <
+                    MAX_SKILL_PROFICIENCY_LEVEL)
+              }
+              source="negativeTraitSkill"
+              onToggle={updateSkills}
+              repeatable
+            />
+          </>
+        )}
       </div>
     );
   }

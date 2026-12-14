@@ -346,6 +346,33 @@ function isStoredDamageCode(value: unknown): boolean {
   );
 }
 
+const CHARACTER_ADVANCEMENT_IDS = new Set([
+  'archetype-skill',
+  'non-archetype-skill',
+  'skill-level',
+  'remove-negative-trait',
+  'primary-ability',
+  'secondary-ability',
+  'apocalypse-ability',
+  'lucky-mutation',
+  'base-stat'
+]);
+
+function isStoredCharacterAdvancement(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const advancement = value as Record<string, unknown>;
+  return (
+    typeof advancement.id === 'string' &&
+    CHARACTER_ADVANCEMENT_IDS.has(advancement.id) &&
+    typeof advancement.label === 'string' &&
+    typeof advancement.cost === 'number' &&
+    Number.isInteger(advancement.cost) &&
+    advancement.cost >= 0
+  );
+}
+
 function requireStoredOtherRulesData(value: unknown): unknown {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     throw new Error('Stored other rules data is invalid.');
@@ -353,6 +380,7 @@ function requireStoredOtherRulesData(value: unknown): unknown {
   const record = value as Record<string, unknown>;
   const build = record.build;
   const damageCodes = record.damageCodes;
+  const characterAdvancement = record.characterAdvancement;
   if (
     !Array.isArray(build) ||
     build.some((band) => {
@@ -369,7 +397,15 @@ function requireStoredOtherRulesData(value: unknown): unknown {
       );
     }) ||
     !Array.isArray(damageCodes) ||
-    !damageCodes.every(isStoredDamageCode)
+    !damageCodes.every(isStoredDamageCode) ||
+    !Array.isArray(characterAdvancement) ||
+    !characterAdvancement.every(isStoredCharacterAdvancement) ||
+    characterAdvancement.length !== CHARACTER_ADVANCEMENT_IDS.size ||
+    new Set(
+      characterAdvancement.map(
+        (advancement) => (advancement as Record<string, unknown>).id
+      )
+    ).size !== CHARACTER_ADVANCEMENT_IDS.size
   ) {
     throw new Error('Stored other rules data is invalid.');
   }

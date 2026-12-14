@@ -398,6 +398,12 @@ const BUG_OUT_TABLES: {
 ];
 
 export function isBugOutSelectionComplete(character: Character): boolean {
+  if (
+    character.characterRecord.startingGearMethod === 'bug-out' &&
+    character.characterRecord.bugOut === false
+  ) {
+    return true;
+  }
   const cpBySlug = new Map(
     character.gearCatalog.map((item) => [item.slug, item.cp])
   );

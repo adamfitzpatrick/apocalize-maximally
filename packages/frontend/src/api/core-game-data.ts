@@ -120,9 +120,27 @@ export interface DamageCode {
   dice: string;
 }
 
+export type CharacterAdvancementId =
+  | 'archetype-skill'
+  | 'non-archetype-skill'
+  | 'skill-level'
+  | 'remove-negative-trait'
+  | 'primary-ability'
+  | 'secondary-ability'
+  | 'apocalypse-ability'
+  | 'lucky-mutation'
+  | 'base-stat';
+
+export interface CharacterAdvancementOption {
+  id: CharacterAdvancementId;
+  label: string;
+  cost: number;
+}
+
 export interface OtherRules {
   build: BuildBand[];
   damageCodes: DamageCode[];
+  characterAdvancement: CharacterAdvancementOption[];
 }
 
 export interface CoreGameData {
@@ -322,6 +340,35 @@ function isDamageCode(value: unknown): value is DamageCode {
   );
 }
 
+const CHARACTER_ADVANCEMENT_IDS = new Set<CharacterAdvancementId>([
+  'archetype-skill',
+  'non-archetype-skill',
+  'skill-level',
+  'remove-negative-trait',
+  'primary-ability',
+  'secondary-ability',
+  'apocalypse-ability',
+  'lucky-mutation',
+  'base-stat'
+]);
+
+function isCharacterAdvancementOption(
+  value: unknown
+): value is CharacterAdvancementOption {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const option = value as Record<string, unknown>;
+  return (
+    typeof option.id === 'string' &&
+    CHARACTER_ADVANCEMENT_IDS.has(option.id as CharacterAdvancementId) &&
+    typeof option.label === 'string' &&
+    typeof option.cost === 'number' &&
+    Number.isInteger(option.cost) &&
+    option.cost >= 0
+  );
+}
+
 function isOtherRules(value: unknown): value is OtherRules {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
@@ -331,7 +378,15 @@ function isOtherRules(value: unknown): value is OtherRules {
     Array.isArray(rules.build) &&
     rules.build.every(isBuildBand) &&
     Array.isArray(rules.damageCodes) &&
-    rules.damageCodes.every(isDamageCode)
+    rules.damageCodes.every(isDamageCode) &&
+    Array.isArray(rules.characterAdvancement) &&
+    rules.characterAdvancement.every(isCharacterAdvancementOption) &&
+    rules.characterAdvancement.length === CHARACTER_ADVANCEMENT_IDS.size &&
+    new Set(
+      (rules.characterAdvancement as CharacterAdvancementOption[]).map(
+        (option) => option.id
+      )
+    ).size === CHARACTER_ADVANCEMENT_IDS.size
   );
 }
 

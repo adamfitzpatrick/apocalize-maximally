@@ -133,5 +133,52 @@
             "description": "Ruinous + Ruinous",
             "dice": "4d10+22"
         }
+    ],
+    "characterAdvancement": [
+        {
+            "id": "archetype-skill",
+            "label": "Proficiency in new Archetype Skill",
+            "cost": 350
+        },
+        {
+            "id": "non-archetype-skill",
+            "label": "Proficiency in new non-Archetype Skill",
+            "cost": 450
+        },
+        {
+            "id": "skill-level",
+            "label": "Increase Skill Proficiency",
+            "cost": 350
+        },
+        {
+            "id": "remove-negative-trait",
+            "label": "Remove Negative Trait",
+            "cost": 350
+        },
+        {
+            "id": "primary-ability",
+            "label": "Gain Primary Archetype Special Ability",
+            "cost": 600
+        },
+        {
+            "id": "secondary-ability",
+            "label": "Gain Secondary Archetype Special Ability",
+            "cost": 700
+        },
+        {
+            "id": "apocalypse-ability",
+            "label": "Gain Apocalypse Special Ability",
+            "cost": 700
+        },
+        {
+            "id": "lucky-mutation",
+            "label": "Gain New Lucky Mutation",
+            "cost": 750
+        },
+        {
+            "id": "base-stat",
+            "label": "Increase Base Stat +5",
+            "cost": 850
+        }
     ]
 }

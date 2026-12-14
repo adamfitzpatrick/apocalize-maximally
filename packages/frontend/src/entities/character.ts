@@ -1,4 +1,10 @@
-import { AgeCategory, ApocalypseOption, ArchetypeOption, CoreGameData } from '../api/core-game-data';
+import {
+  AgeCategory,
+  ApocalypseOption,
+  ArchetypeOption,
+  CoreGameData,
+  type CharacterAdvancementId
+} from '../api/core-game-data';
 import { CharacterRecord, CharacterStats } from '../api/characters';
 
 export type CreationStage = [number, number]
@@ -13,8 +19,11 @@ export const MAX_PRIMARY_ARCHETYPE_SPECIAL_ABILITY_SELECTIONS = 1;
 export const MAX_APOCALYPSE_SPECIAL_ABILITY_SELECTIONS = 1;
 export const MAX_LUCKY_MUTATION_SELECTIONS = 1;
 export const MAX_PSYCHIC_POWER_SELECTIONS = 1;
-export const MAX_NEGATIVE_TRAIT_SELECTIONS = 1;
+export const MIN_NEGATIVE_TRAIT_SELECTIONS = 1;
+export const MAX_NEGATIVE_TRAIT_SELECTIONS = 2;
 export const PSYCHIC_POWER_LUCKY_MUTATION = 'Psychic Power';
+export const UNCANNY_ABILITIES_LUCKY_MUTATION = 'Uncanny Abilities';
+export const MAX_UNCANNY_ABILITY_SKILL_SELECTIONS = 2;
 export const MAX_SKILL_PROFICIENCY_LEVEL = 4;
 export const SCIENTIST_ARCHETYPE_NAME = 'The Scientist';
 
@@ -27,7 +36,9 @@ export type SkillSelectionSource =
   | 'apocalypseSpecialAbility'
   | 'luckyMutation'
   | 'psychicPower'
-  | 'negativeTrait';
+  | 'uncannyAbilitySkill'
+  | 'negativeTrait'
+  | 'negativeTraitSkill';
 
 export type SkillSelectionAction = 'toggle' | 'add' | 'remove';
 
@@ -55,7 +66,8 @@ export function proficiencyLevelToMarker(
 
 /** Proficiency rank is the number of selections across all skill sources. */
 export function buildSkillProficiencies(
-  record: CharacterRecord
+  record: CharacterRecord,
+  includeAdvancement = true
 ): Record<string, number> {
   const counts: Record<string, number> = {};
   const bump = (skillName: string) => {
@@ -80,8 +92,47 @@ export function buildSkillProficiencies(
   if (record.personalApocalypseSkill) {
     bump(record.personalApocalypseSkill);
   }
+  for (const skillName of negativeTraitSkillsFromRecord(record)) {
+    bump(skillName);
+  }
+  for (const skillName of record.uncannyAbilitySkills ?? []) {
+    bump(skillName);
+  }
+  if (includeAdvancement) {
+    for (const [skillName, levels] of Object.entries(
+      record.advancementSkillProficiencies ?? {}
+    )) {
+      for (let level = 0; level < levels; level += 1) {
+        bump(skillName);
+      }
+    }
+  }
 
   return counts;
+}
+
+export function negativeTraitsFromRecord(record: CharacterRecord): string[] {
+  const listed = (record.negativeTraits ?? []).filter((name) => name.trim());
+  if (listed.length > 0) {
+    return listed;
+  }
+  if (record.negativeTrait?.trim() && !record.negativeTraitRemoved) {
+    return [record.negativeTrait.trim()];
+  }
+  return [];
+}
+
+export function negativeTraitSkillsFromRecord(
+  record: CharacterRecord
+): string[] {
+  return (record.negativeTraitSkills ?? []).filter((name) => name.trim());
+}
+
+function advancementCost(
+  costs: Partial<Record<CharacterAdvancementId, number>>,
+  id: CharacterAdvancementId
+): number {
+  return costs[id] ?? 0;
 }
 
 function isCharacterStat(
@@ -333,6 +384,26 @@ export default class Character {
     );
   }
 
+  get hasUncannyAbilities(): boolean {
+    return (
+      this.luckyMutation === UNCANNY_ABILITIES_LUCKY_MUTATION ||
+      (this.characterRecord.advancementLuckyMutations ?? []).includes(
+        UNCANNY_ABILITIES_LUCKY_MUTATION
+      )
+    );
+  }
+
+  get uncannyAbilitySkills(): string[] {
+    return this.characterRecord.uncannyAbilitySkills ?? [];
+  }
+
+  get canSelectMoreUncannyAbilitySkills(): boolean {
+    return (
+      this.hasUncannyAbilities &&
+      this.uncannyAbilitySkills.length < MAX_UNCANNY_ABILITY_SKILL_SELECTIONS
+    );
+  }
+
   get gear() {
     return this.characterRecord.gear ?? [];
   }
@@ -443,8 +514,16 @@ export default class Character {
       : this.hp;
   }
 
+  get negativeTraits(): string[] {
+    return negativeTraitsFromRecord(this.characterRecord);
+  }
+
   get negativeTrait(): string | null {
-    return this.characterRecord.negativeTrait || null;
+    return this.negativeTraits[0] ?? null;
+  }
+
+  get negativeTraitSkills(): string[] {
+    return negativeTraitSkillsFromRecord(this.characterRecord);
   }
 
   get specialAbilityRows(): { source: string; name: string; effect: string }[] {
@@ -477,6 +556,19 @@ export default class Character {
       });
     }
 
+    for (const abilityName of [
+      ...(this.characterRecord.advancementPrimaryArchetypeSpecialAbilities ?? []),
+      ...(this.characterRecord.advancementSecondaryArchetypeSpecialAbilities ?? []),
+      ...(this.characterRecord.advancementApocalypseSpecialAbilities ?? [])
+    ]) {
+      const match = named(abilityName);
+      rows.push({
+        source: match?.source ?? 'Special ability',
+        name: abilityName,
+        effect: match?.description ?? ''
+      });
+    }
+
     const mutationName = this.luckyMutation;
     if (mutationName) {
       const mutation = this.coreGameData.luckyMutations?.find(
@@ -499,9 +591,19 @@ export default class Character {
         });
       }
     }
+    for (const advancedMutationName of
+      this.characterRecord.advancementLuckyMutations ?? []) {
+      const mutation = this.coreGameData.luckyMutations?.find(
+        (entry) => entry.name.trim() === advancedMutationName.trim()
+      );
+      rows.push({
+        source: 'Lucky mutation',
+        name: advancedMutationName,
+        effect: mutation?.description ?? ''
+      });
+    }
 
-    const traitName = this.negativeTrait;
-    if (traitName) {
+    for (const traitName of this.negativeTraits) {
       const trait = this.coreGameData.negativeTraits?.find(
         (entry) => entry.name.trim() === traitName.trim()
       );
@@ -516,12 +618,19 @@ export default class Character {
   }
 
   get canSelectMoreNegativeTraits(): boolean {
-    return !this.negativeTrait;
+    return this.negativeTraits.length < MAX_NEGATIVE_TRAIT_SELECTIONS;
+  }
+
+  get canSelectMoreNegativeTraitSkills(): boolean {
+    return this.negativeTraitSkills.length < this.negativeTraits.length;
   }
 
   isNegativeTraitEligible(traitName: string): boolean {
-    if (this.negativeTrait === traitName) {
+    if (this.negativeTraits.includes(traitName)) {
       return true;
+    }
+    if (this.negativeTraits.length >= MAX_NEGATIVE_TRAIT_SELECTIONS) {
+      return false;
     }
     return (this.coreGameData.negativeTraits ?? []).some(
       (trait) => trait.name.trim() === traitName.trim()
@@ -590,6 +699,72 @@ export default class Character {
     return INITIAL_FREE_DEVELOPMENT_POINTS - Object.values(this.characterRecord.investedDevelopmentPoints).reduce((sum, value) => sum + value, 0);
   }
 
+  get spentXp(): number {
+    const costs: Partial<Record<CharacterAdvancementId, number>> = {};
+    for (const option of this.coreGameData.otherRules?.characterAdvancement ?? []) {
+      costs[option.id] = option.cost;
+    }
+    const record = this.characterRecord;
+    let spent = 0;
+    const created = buildSkillProficiencies(record, false);
+    const archetypeSkills = new Set([
+      ...(this.primaryArchetype?.skills ?? []),
+      ...(this.secondaryArchetype?.skills ?? [])
+    ]);
+    for (const [skillName, levels] of Object.entries(
+      record.advancementSkillProficiencies ?? {}
+    )) {
+      for (let level = 0; level < levels; level += 1) {
+        if ((created[skillName] ?? 0) === 0 && level === 0) {
+          spent += advancementCost(
+            costs,
+            archetypeSkills.has(skillName)
+              ? 'archetype-skill'
+              : 'non-archetype-skill'
+          );
+        } else {
+          spent += advancementCost(costs, 'skill-level');
+        }
+      }
+    }
+    spent +=
+      (record.advancementPrimaryArchetypeSpecialAbilities ?? []).length *
+      advancementCost(costs, 'primary-ability');
+    spent +=
+      (record.advancementSecondaryArchetypeSpecialAbilities ?? []).length *
+      advancementCost(costs, 'secondary-ability');
+    spent +=
+      (record.advancementApocalypseSpecialAbilities ?? []).length *
+      advancementCost(costs, 'apocalypse-ability');
+    spent +=
+      (record.advancementLuckyMutations ?? []).length *
+      advancementCost(costs, 'lucky-mutation');
+    const removedTraits = record.removedNegativeTraits ?? [];
+    if (removedTraits.length > 0) {
+      spent +=
+        removedTraits.length * advancementCost(costs, 'remove-negative-trait');
+    } else if (record.negativeTraitRemoved) {
+      spent += advancementCost(costs, 'remove-negative-trait');
+    }
+    for (const bonus of Object.values(record.advancementStatBonuses ?? {})) {
+      if (typeof bonus === 'number' && bonus > 0) {
+        spent += (bonus / 5) * advancementCost(costs, 'base-stat');
+      }
+    }
+    return spent;
+  }
+
+  get totalXp(): number {
+    if (typeof this.characterRecord.totalXp === 'number') {
+      return this.characterRecord.totalXp;
+    }
+    return (this.characterRecord.unusedXp ?? 0) + this.spentXp;
+  }
+
+  get unusedXp(): number {
+    return Math.max(0, this.totalXp - this.spentXp);
+  }
+
   get allEffectiveStats(): CharacterStats | null {
     if (!(
       this.primaryArchetype &&
@@ -605,7 +780,19 @@ export default class Character {
       this.secondaryArchetype.secondaryModifiers,
       this.personalApocalypse.modifiers,
       this.ageCategory.modifiers,
-      this.characterRecord.investedDevelopmentPoints
+      this.characterRecord.investedDevelopmentPoints,
+      {
+        ...INITIAL_BASE_STATS,
+        str: this.characterRecord.advancementStatBonuses?.str ?? 0,
+        for: this.characterRecord.advancementStatBonuses?.for ?? 0,
+        agi: this.characterRecord.advancementStatBonuses?.agi ?? 0,
+        int: this.characterRecord.advancementStatBonuses?.int ?? 0,
+        ins: this.characterRecord.advancementStatBonuses?.ins ?? 0,
+        cha: this.characterRecord.advancementStatBonuses?.cha ?? 0,
+        fs: this.characterRecord.advancementStatBonuses?.fs ?? 0,
+        bs: this.characterRecord.advancementStatBonuses?.bs ?? 0,
+        luck: this.characterRecord.advancementStatBonuses?.luck ?? 0
+      }
     );
   }
 

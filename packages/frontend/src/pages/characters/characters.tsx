@@ -11,7 +11,10 @@ import {
 } from '../../api/characters';
 import CharacterCard from '../../components/molecules/character-card/character-card';
 import type { CharacterCardProps } from '../../components/molecules/character-card/character-card';
-import Character, { PSYCHIC_POWER_LUCKY_MUTATION } from '../../entities/character';
+import Character, {
+  PSYCHIC_POWER_LUCKY_MUTATION,
+  UNCANNY_ABILITIES_LUCKY_MUTATION
+} from '../../entities/character';
 import {
   buildCreationConfig,
   creationProgressPercent,
@@ -44,6 +47,7 @@ function creationState(
       coreGameData.apocalypses,
       coreGameData.ages,
       character.luckyMutation === PSYCHIC_POWER_LUCKY_MUTATION,
+      character.luckyMutation === UNCANNY_ABILITIES_LUCKY_MUTATION,
       character.characterRecord.startingGearMethod !== 'free-choice'
     )
   };

@@ -1,11 +1,12 @@
 {
   "name": "apocalize-maximally",
   "private": true,
-  "version": "0.3.0",
+  "version": "0.4.0",
   "workspaces": [
     "packages/backend",
     "packages/frontend",
-    "packages/data-management"
+    "packages/data-management",
+    "packages/audit"
   ],
   "scripts": {
     "build": "yarn workspace @apocalize/frontend build && yarn workspace @apocalize/backend build",
@@ -13,9 +14,11 @@
     "synth:backend": "yarn workspace @apocalize/backend synth",
     "synth:frontend": "yarn workspace @apocalize/frontend synth",
     "synth:assets": "yarn workspace @apocalize/db-management synth",
+    "synth:audit": "yarn workspace @apocalize/audit synth",
     "deploy:backend": "yarn workspace @apocalize/backend deploy",
     "deploy:frontend": "yarn workspace @apocalize/frontend deploy",
     "deploy:assets": "yarn workspace @apocalize/db-management deploy",
+    "deploy:audit": "yarn workspace @apocalize/audit deploy",
     "update:db": "yarn workspace @apocalize/db-management update"
   },
   "devDependencies": {

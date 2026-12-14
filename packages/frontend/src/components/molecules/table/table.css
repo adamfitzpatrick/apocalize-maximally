@@ -28,6 +28,32 @@
   background: color-mix(in srgb, var(--color-foreground) 5%, var(--color-background));
 }
 
+.data-table__sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: inherit;
+  gap: 0.35em;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.data-table__sort-indicator {
+  flex: none;
+  font-size: 0.65em;
+  opacity: 0.55;
+}
+
+.data-table th[aria-sort='ascending'] .data-table__sort-indicator,
+.data-table th[aria-sort='descending'] .data-table__sort-indicator {
+  opacity: 1;
+}
+
 .data-table__row--selectable {
   cursor: pointer;
 }

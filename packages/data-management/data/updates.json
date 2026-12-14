@@ -17,4 +17,17 @@
         "INFO: Per a house rule, negative traits are NOT optional. They make for more interesting roll play! (Addresses Jeff's report/questions on Oct 27, 2026.)",
         "INFO: Per a house rule, Lucky Mutations can either be chosen or selected at random.  If you wish a random mutation, roll a d10 and select the indicated item from the list. (Addresses Jeff's report/questions on Oct 27, 2026.)"
     ]
+}, {
+    "date": "2026-12-14",
+    "version": "0.4.0",
+    "description": [
+        "FIX: Added Compound Bow to the gear list. (Addresses Emil's report from Nov 2, 2026.)",
+        "FIX: Negative trait selection now grants a compensating skill proficiency (Addresses Emil's report from Nov 2, 2026.)",
+        "FIX: 'Uncanny Ability' now correctly grants 2 additional skill proficiencies (Addresses Emil's report from Nov 2, 2026.)",
+        "FEATURE: Added character advancement.",
+        "FEATURE: Sortable gear list! (Addresses Emil's request from Nov 2, 2026",
+        "FEATURE: Add gear (including custom items) from the character sheet!",
+        "CHANGE: Removed 'Play Character' button from the character sheet.  Characters remain fully editable until advancements are made.",
+        "CHANGE: You can now select up to 2 negative traits in exchange for skill proficiencies."
+    ]
 }]

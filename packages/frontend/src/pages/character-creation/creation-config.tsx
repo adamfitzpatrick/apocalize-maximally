@@ -25,7 +25,11 @@ import {
   StartingGearSelection
 } from '../../components/molecules/character-creation-step/starting-gear-selector';
 import type Character from '../../entities/character';
-import type { CreationStage } from '../../entities/character';
+import {
+  MAX_UNCANNY_ABILITY_SKILL_SELECTIONS,
+  MIN_NEGATIVE_TRAIT_SELECTIONS,
+  type CreationStage
+} from '../../entities/character';
 
 export type { Step, Phase, CreationConfigData } from './creation-types';
 
@@ -53,6 +57,7 @@ export function buildCreationConfig(
   apocalypses: ApocalypseOption[],
   ageCategories: AgeCategory[],
   includePsychicPowerStep = false,
+  includeUncannyAbilityStep = false,
   includeBugOutAdditionalGearStep = false
 ): CreationConfigData {
   return {
@@ -252,6 +257,23 @@ export function buildCreationConfig(
                     Boolean(character.psychicPower)
                 }
               ]
+            : []),
+          ...(includeUncannyAbilityStep
+            ? [
+                {
+                  title: 'Choose Uncanny Ability Skills',
+                  fullComponent: (
+                    <SkillSelector
+                      source="uncannyAbilitySkill"
+                      instructions="Uncanny Abilities grants or increases proficiency in 2 skills."
+                    />
+                  ),
+                  collapsedComponent: null,
+                  isComplete: (character: Character) =>
+                    character.uncannyAbilitySkills.length ===
+                    MAX_UNCANNY_ABILITY_SKILL_SELECTIONS
+                }
+              ]
             : [])
         ]
       },
@@ -270,11 +292,26 @@ export function buildCreationConfig(
             fullComponent: (
               <SkillSelector
                 source="negativeTrait"
-                instructions="Characters must select 1 Negative Trait."
+                instructions="Characters must select at least 1 Negative Trait, and may select a second. Each Negative Trait grants a compensating proficiency in any skill."
               />
             ),
             collapsedComponent: null,
-            isComplete: (character) => Boolean(character.negativeTrait)
+            isComplete: (character) => {
+              if (
+                character.negativeTraits.length === 0 &&
+                (character.characterRecord.negativeTraitRemoved ||
+                  (character.characterRecord.removedNegativeTraits ?? [])
+                    .length > 0)
+              ) {
+                return true;
+              }
+              return (
+                character.negativeTraits.length >=
+                  MIN_NEGATIVE_TRAIT_SELECTIONS &&
+                character.negativeTraitSkills.length ===
+                  character.negativeTraits.length
+              );
+            }
           }
         ]
       },

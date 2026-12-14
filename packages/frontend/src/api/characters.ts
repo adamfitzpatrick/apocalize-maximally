@@ -24,8 +24,6 @@ export interface CharacterRecord {
   id: string;
   userId: string;
   creationStage: { phase: number; step: number } | null;
-  /** True after the player confirms Play Character. Editing is no longer offered. */
-  playing?: boolean;
   name?: string;
   physicalDescription?: string;
   background?: string;
@@ -41,7 +39,14 @@ export interface CharacterRecord {
   personalApocalypseSpecialAbility?: string;
   luckyMutation?: string;
   psychicPower?: string;
+  /** Skill proficiencies granted by the Uncanny Abilities lucky mutation. */
+  uncannyAbilitySkills?: string[];
   negativeTrait?: string;
+  negativeTraits?: string[];
+  /** One compensating skill proficiency per selected negative trait. */
+  negativeTraitSkills?: string[];
+  /** Negative traits removed through character advancement. */
+  removedNegativeTraits?: string[];
   startingGearMethod?: 'bug-out' | 'free-choice';
   /** True when starting gear came from bug-out kits, so those kits can be rebuilt from `gear`. */
   bugOut?: boolean;
@@ -69,6 +74,14 @@ export interface CharacterRecord {
   cx?: number;
   unusedXp?: number;
   totalXp?: number;
+  advancementSkillProficiencies?: Record<string, number>;
+  advancementPrimaryArchetypeSpecialAbilities?: string[];
+  advancementSecondaryArchetypeSpecialAbilities?: string[];
+  advancementApocalypseSpecialAbilities?: string[];
+  advancementLuckyMutations?: string[];
+  advancementStatBonuses?: Partial<CharacterStats>;
+  advancementStarted?: boolean;
+  negativeTraitRemoved?: boolean;
   investedDevelopmentPoints: CharacterStats;
   [key: string]: unknown;
 }  
@@ -250,6 +263,45 @@ function isOptionalCount(value: unknown): boolean {
   );
 }
 
+function isOptionalStringArray(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+  );
+}
+
+function isAdvancementSkillProficiencies(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      Object.values(value).every(
+        (level) =>
+          typeof level === 'number' &&
+          Number.isInteger(level) &&
+          level >= 1 &&
+          level <= 4
+      ))
+  );
+}
+
+function isAdvancementStatBonuses(value: unknown): boolean {
+  return (
+    value === undefined ||
+    (typeof value === 'object' &&
+      value !== null &&
+      !Array.isArray(value) &&
+      Object.values(value).every(
+        (bonus) =>
+          typeof bonus === 'number' &&
+          Number.isInteger(bonus) &&
+          bonus >= 0 &&
+          bonus % 5 === 0
+      ))
+  );
+}
+
 function isInfectionStage(value: unknown): boolean {
   return (
     value === undefined ||
@@ -303,7 +355,6 @@ function isCharacterRecord(value: unknown): value is CharacterRecord {
       record.startingGearMethod === 'bug-out' ||
       record.startingGearMethod === 'free-choice') &&
     (record.bugOut === undefined || typeof record.bugOut === 'boolean') &&
-    (record.playing === undefined || typeof record.playing === 'boolean') &&
     (record.currentArmor === undefined || typeof record.currentArmor === 'number') &&
     (record.currentHp === undefined || typeof record.currentHp === 'number') &&
     isResolveDamage(record.resolveDamage) &&
@@ -313,6 +364,20 @@ function isCharacterRecord(value: unknown): value is CharacterRecord {
     isOptionalCount(record.cx) &&
     isOptionalCount(record.unusedXp) &&
     isOptionalCount(record.totalXp) &&
+    isAdvancementSkillProficiencies(record.advancementSkillProficiencies) &&
+    isOptionalStringArray(record.advancementPrimaryArchetypeSpecialAbilities) &&
+    isOptionalStringArray(record.advancementSecondaryArchetypeSpecialAbilities) &&
+    isOptionalStringArray(record.advancementApocalypseSpecialAbilities) &&
+    isOptionalStringArray(record.advancementLuckyMutations) &&
+    isAdvancementStatBonuses(record.advancementStatBonuses) &&
+    (record.advancementStarted === undefined ||
+      typeof record.advancementStarted === 'boolean') &&
+    (record.negativeTraitRemoved === undefined ||
+      typeof record.negativeTraitRemoved === 'boolean') &&
+    isOptionalStringArray(record.negativeTraits) &&
+    isOptionalStringArray(record.negativeTraitSkills) &&
+    isOptionalStringArray(record.removedNegativeTraits) &&
+    isOptionalStringArray(record.uncannyAbilitySkills) &&
     isGearList(record.gear) &&
     isFreeChoiceGear(record.freeChoiceGear) &&
     isCustomGear(record.customGear) &&
@@ -517,7 +582,10 @@ export async function createCharacter(userId: string): Promise<CharacterRecord> 
     personalApocalypseSpecialAbility: '',
     luckyMutation: '',
     psychicPower: '',
+    uncannyAbilitySkills: [],
     negativeTrait: '',
+    negativeTraits: [],
+    negativeTraitSkills: [],
     combatSkills: [],
     archetypeSkills: { primary: [], secondary: [] },
     personalApocalypseSkill: '',

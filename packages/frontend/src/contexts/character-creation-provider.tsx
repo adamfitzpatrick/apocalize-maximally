@@ -12,6 +12,7 @@ import Character, {
   MAX_COMBAT_SKILL_SELECTIONS,
   MAX_SKILL_PROFICIENCY_LEVEL,
   PSYCHIC_POWER_LUCKY_MUTATION,
+  UNCANNY_ABILITIES_LUCKY_MUTATION,
   SCIENTIST_ARCHETYPE_NAME,
   type SkillSelectionAction,
   type SkillSelectionSource
@@ -379,7 +380,8 @@ export function CharacterCreationProvider({
             new Character(coreGameData, {
               ...character.characterRecord,
               luckyMutation: '',
-              psychicPower: ''
+              psychicPower: '',
+              uncannyAbilitySkills: []
             })
           );
           return;
@@ -397,7 +399,42 @@ export function CharacterCreationProvider({
             psychicPower:
               skillName === PSYCHIC_POWER_LUCKY_MUTATION
                 ? character.characterRecord.psychicPower
-                : ''
+                : '',
+            uncannyAbilitySkills:
+              skillName === UNCANNY_ABILITIES_LUCKY_MUTATION
+                ? character.characterRecord.uncannyAbilitySkills
+                : []
+          })
+        );
+        return;
+      }
+
+      if (source === 'uncannyAbilitySkill') {
+        const selected = [...character.uncannyAbilitySkills];
+        const selectedIndex = selected.lastIndexOf(skillName);
+        if (action === 'remove') {
+          if (selectedIndex < 0) {
+            return;
+          }
+          selected.splice(selectedIndex, 1);
+        } else {
+          if (
+            !character.canSelectMoreUncannyAbilitySkills ||
+            character.getSkillProficiencyLevel(skillName) >=
+              MAX_SKILL_PROFICIENCY_LEVEL
+          ) {
+            return;
+          }
+          selected.push(skillName);
+        }
+        const nextRecord = {
+          ...character.characterRecord,
+          uncannyAbilitySkills: selected
+        };
+        doSetDraft(
+          new Character(coreGameData, {
+            ...nextRecord,
+            skills: buildSkillProficiencies(nextRecord)
           })
         );
         return;
@@ -429,11 +466,25 @@ export function CharacterCreationProvider({
       }
 
       if (source === 'negativeTrait') {
-        if (character.negativeTrait === skillName) {
+        const selected = [...character.negativeTraits];
+        const selectedIndex = selected.indexOf(skillName);
+        if (selectedIndex >= 0) {
+          selected.splice(selectedIndex, 1);
+          const compensating = character.negativeTraitSkills.slice(
+            0,
+            selected.length
+          );
+          const nextRecord = {
+            ...character.characterRecord,
+            negativeTraits: selected,
+            negativeTrait: selected[0] ?? '',
+            negativeTraitSkills: compensating,
+            negativeTraitRemoved: false
+          };
           doSetDraft(
             new Character(coreGameData, {
-              ...character.characterRecord,
-              negativeTrait: ''
+              ...nextRecord,
+              skills: buildSkillProficiencies(nextRecord)
             })
           );
           return;
@@ -444,10 +495,48 @@ export function CharacterCreationProvider({
         ) {
           return;
         }
+        const nextRecord = {
+          ...character.characterRecord,
+          negativeTraits: [...selected, skillName],
+          negativeTrait: selected[0] ?? skillName,
+          negativeTraitRemoved: false
+        };
         doSetDraft(
           new Character(coreGameData, {
-            ...character.characterRecord,
-            negativeTrait: skillName
+            ...nextRecord,
+            skills: buildSkillProficiencies(nextRecord)
+          })
+        );
+        return;
+      }
+
+      if (source === 'negativeTraitSkill') {
+        const selected = [...character.negativeTraitSkills];
+        const selectedIndex = selected.lastIndexOf(skillName);
+        const shouldRemove = action === 'remove';
+        if (shouldRemove) {
+          if (selectedIndex < 0) {
+            return;
+          }
+          selected.splice(selectedIndex, 1);
+        } else {
+          if (
+            !character.canSelectMoreNegativeTraitSkills ||
+            character.getSkillProficiencyLevel(skillName) >=
+              MAX_SKILL_PROFICIENCY_LEVEL
+          ) {
+            return;
+          }
+          selected.push(skillName);
+        }
+        const nextRecord = {
+          ...character.characterRecord,
+          negativeTraitSkills: selected
+        };
+        doSetDraft(
+          new Character(coreGameData, {
+            ...nextRecord,
+            skills: buildSkillProficiencies(nextRecord)
           })
         );
       }
@@ -521,6 +610,8 @@ export function CharacterCreationProvider({
 
   const includePsychicPowerStep =
     character?.luckyMutation === PSYCHIC_POWER_LUCKY_MUTATION;
+  const includeUncannyAbilityStep =
+    character?.luckyMutation === UNCANNY_ABILITIES_LUCKY_MUTATION;
   const includeBugOutAdditionalGearStep =
     character?.characterRecord.startingGearMethod !== 'free-choice';
 
@@ -533,12 +624,14 @@ export function CharacterCreationProvider({
       coreGameData.apocalypses,
       coreGameData.ages,
       includePsychicPowerStep,
+      includeUncannyAbilityStep,
       includeBugOutAdditionalGearStep
     );
   }, [
     coreGameData,
     dataReady,
     includePsychicPowerStep,
+    includeUncannyAbilityStep,
     includeBugOutAdditionalGearStep
   ]);
 

@@ -4,6 +4,7 @@ import classNames from 'classnames';
 import './table.css';
 
 export type TableCellValue = ReactNode;
+export type TableSortDirection = 'asc' | 'desc';
 
 export interface TableProps {
   headers: ReactNode[];
@@ -24,6 +25,10 @@ export interface TableProps {
   /** Selects more than one row. Used instead of `selectedRowIndex` when set. */
   selectedRowIndexes?: readonly number[];
   onRowClick?: (rowIndex: number) => void;
+  sortable?: boolean;
+  sortColumn?: number | null;
+  sortDirection?: TableSortDirection;
+  onHeaderClick?: (columnIndex: number) => void;
 }
 
 function isNumericCell(value: TableCellValue): value is number {
@@ -65,7 +70,11 @@ export default function Table({
   className,
   selectedRowIndex = null,
   selectedRowIndexes,
-  onRowClick
+  onRowClick,
+  sortable = false,
+  sortColumn = null,
+  sortDirection = 'asc',
+  onHeaderClick
 }: TableProps) {
   const selectedRows = new Set(
     selectedRowIndexes ??
@@ -79,16 +88,39 @@ export default function Table({
         {headers.length > 0 && <thead>
           <tr>
             {headers.map((header, index) => {
+              const isSorted = sortable && sortColumn === index;
+              let ariaSort: 'none' | 'ascending' | 'descending' | undefined;
+              if (sortable) {
+                if (isSorted) {
+                  ariaSort = sortDirection === 'asc' ? 'ascending' : 'descending';
+                } else {
+                  ariaSort = 'none';
+                }
+              }
+              const headerContent = sortable ? (
+                <button
+                  type="button"
+                  className="data-table__sort"
+                  onClick={() => onHeaderClick?.(index)}
+                >
+                  <span>{header}</span>
+                  <span className="data-table__sort-indicator" aria-hidden="true">
+                    {isSorted ? (sortDirection === 'asc' ? '▲' : '▼') : '↕'}
+                  </span>
+                </button>
+              ) : (
+                header
+              );
               if (index === 0 && spanFirstHeaderAcrossTwoColumns) {
                 return (
-                  <th key={index} scope="col" colSpan={2}>
-                    {header}
+                  <th key={index} scope="col" colSpan={2} aria-sort={ariaSort}>
+                    {headerContent}
                   </th>
                 );
               }
               return (
-                <th key={index} scope="col">
-                  {header}
+                <th key={index} scope="col" aria-sort={ariaSort}>
+                  {headerContent}
                 </th>
               );
             })}
@@ -108,11 +140,11 @@ export default function Table({
               onKeyDown={
                 onRowClick
                   ? (event) => {
-                      if (event.key === 'Enter' || event.key === ' ') {
-                        event.preventDefault();
-                        onRowClick(rowIndex);
-                      }
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onRowClick(rowIndex);
                     }
+                  }
                   : undefined
               }
             >
